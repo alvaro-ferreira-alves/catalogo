@@ -158,6 +158,9 @@ export type Database = {
           close_time: string
           created_at: string
           default_message: string | null
+          delivery_enabled: boolean
+          delivery_end_time: string
+          delivery_start_time: string
           id: string
           is_open: boolean
           open_time: string
@@ -169,6 +172,9 @@ export type Database = {
           close_time?: string
           created_at?: string
           default_message?: string | null
+          delivery_enabled?: boolean
+          delivery_end_time?: string
+          delivery_start_time?: string
           id?: string
           is_open?: boolean
           open_time?: string
@@ -180,6 +186,9 @@ export type Database = {
           close_time?: string
           created_at?: string
           default_message?: string | null
+          delivery_enabled?: boolean
+          delivery_end_time?: string
+          delivery_start_time?: string
           id?: string
           is_open?: boolean
           open_time?: string

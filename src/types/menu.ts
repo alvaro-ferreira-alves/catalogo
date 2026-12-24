@@ -78,6 +78,9 @@ export interface StoreSettings {
   is_open: boolean;
   default_message: string | null;
   delivery_fee: number | null;
+  delivery_enabled?: boolean;
+  delivery_start_time?: string | null;
+  delivery_end_time?: string | null;
   accepted_payment_methods: string[] | null;
   created_at: string;
   updated_at: string;

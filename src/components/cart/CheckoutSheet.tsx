@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { MessageCircle, User, CreditCard, FileText, MapPin, Truck } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { MessageCircle, User, CreditCard, FileText, MapPin, Truck, Clock } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useCart } from '@/contexts/CartContext';
 import { useCreateOrder } from '@/hooks/useOrders';
 import { useDeliveryZones } from '@/hooks/useDeliveryZones';
+import { isDeliveryAvailable, getDeliveryHoursRange } from '@/hooks/useStoreSettings';
 import { StoreSettings } from '@/types/menu';
 import { toast } from 'sonner';
 
@@ -40,6 +41,18 @@ export function CheckoutSheet({ open, onOpenChange, storeSettings }: CheckoutShe
   const [selectedZoneId, setSelectedZoneId] = useState('');
   const [complement, setComplement] = useState('');
   const [changeAmount, setChangeAmount] = useState('');
+
+  const deliveryAvailable = isDeliveryAvailable(storeSettings);
+  const deliveryDisabled = storeSettings?.delivery_enabled === false;
+  const deliveryHours = getDeliveryHoursRange(storeSettings);
+
+  useEffect(() => {
+    if (open && !deliveryAvailable && deliveryType === 'delivery') {
+      setDeliveryType('retirada');
+      setSelectedZoneId('');
+      setChangeAmount('');
+    }
+  }, [open, deliveryAvailable, deliveryType]);
 
   // Taxa de entrega vem do bairro selecionado
   const selectedZone = deliveryZones.find((z) => z.id === selectedZoneId);
@@ -106,6 +119,13 @@ export function CheckoutSheet({ open, onOpenChange, storeSettings }: CheckoutShe
     }
 
     if (deliveryType === 'delivery') {
+      if (!isDeliveryAvailable(storeSettings)) {
+        setDeliveryType('retirada');
+        setSelectedZoneId('');
+        setChangeAmount('');
+        toast.error('Entregas indisponíveis no momento. Selecione Retirada para continuar.');
+        return;
+      }
       if (!street.trim() || !houseNumber.trim()) {
         toast.error('Por favor, preencha a Rua e o Número');
         return;
@@ -221,14 +241,23 @@ export function CheckoutSheet({ open, onOpenChange, storeSettings }: CheckoutShe
               <RadioGroup
                 value={deliveryType}
                 onValueChange={(val) => {
+                  if (val === 'delivery' && !deliveryAvailable) return;
                   setDeliveryType(val as 'delivery' | 'retirada');
                   setSelectedZoneId('');
                 }}
                 className="grid grid-cols-2 gap-2"
               >
                 <div>
-                  <RadioGroupItem value="delivery" id="delivery" className="peer sr-only" />
-                  <Label htmlFor="delivery" className="flex items-center justify-center rounded-lg border-2 border-input bg-card p-3 hover:bg-muted peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5 cursor-pointer transition-all text-sm">
+                  <RadioGroupItem
+                    value="delivery"
+                    id="delivery"
+                    disabled={!deliveryAvailable}
+                    className="peer sr-only"
+                  />
+                  <Label
+                    htmlFor="delivery"
+                    className="flex items-center justify-center rounded-lg border-2 border-input bg-card p-3 hover:bg-muted peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:hover:bg-card peer-disabled:bg-muted/50 cursor-pointer transition-all text-sm"
+                  >
                     Entrega
                   </Label>
                 </div>
@@ -239,6 +268,24 @@ export function CheckoutSheet({ open, onOpenChange, storeSettings }: CheckoutShe
                   </Label>
                 </div>
               </RadioGroup>
+
+              {!deliveryAvailable ? (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/80 dark:border-amber-500/30 dark:bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
+                  <Clock className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>
+                    {deliveryDisabled || !deliveryHours
+                      ? 'Entregas desativadas no momento. Apenas retirada está disponível.'
+                      : `Entregas disponíveis das ${deliveryHours.start} às ${deliveryHours.end}. No momento, apenas retirada está disponível.`}
+                  </span>
+                </div>
+              ) : (
+                deliveryHours && (
+                  <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 shrink-0" />
+                    Horário de entrega: {deliveryHours.start}–{deliveryHours.end}
+                  </p>
+                )
+              )}
             </div>
 
             {/* Endereço (apenas entrega) */}

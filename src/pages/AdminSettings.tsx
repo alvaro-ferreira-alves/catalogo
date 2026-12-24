@@ -29,6 +29,9 @@ export default function AdminSettings() {
   const [isOpen, setIsOpen] = useState(true);
   const [defaultMessage, setDefaultMessage] = useState('');
   const [deliveryFee, setDeliveryFee] = useState('0');
+  const [deliveryEnabled, setDeliveryEnabled] = useState(true);
+  const [deliveryStartTime, setDeliveryStartTime] = useState('08:00');
+  const [deliveryEndTime, setDeliveryEndTime] = useState('22:00');
   const [acceptedPayments, setAcceptedPayments] = useState<string[]>(['pix', 'dinheiro', 'cartao_credito', 'cartao_debito']);
 
   useEffect(() => {
@@ -40,6 +43,9 @@ export default function AdminSettings() {
       setIsOpen(settings.is_open);
       setDefaultMessage(settings.default_message || '');
       setDeliveryFee(String(settings.delivery_fee ?? 0));
+      setDeliveryEnabled(settings.delivery_enabled ?? true);
+      setDeliveryStartTime((settings.delivery_start_time || settings.open_time || '08:00:00').slice(0, 5));
+      setDeliveryEndTime((settings.delivery_end_time || settings.close_time || '22:00:00').slice(0, 5));
       setAcceptedPayments(settings.accepted_payment_methods ?? ['pix', 'dinheiro', 'cartao_credito', 'cartao_debito']);
     }
   }, [settings]);
@@ -56,6 +62,10 @@ export default function AdminSettings() {
 
     if (!storeName.trim()) { toast.error('Nome da loja é obrigatório'); return; }
     if (!whatsappNumber.trim()) { toast.error('Número do WhatsApp é obrigatório'); return; }
+    if (deliveryEnabled && (!deliveryStartTime || !deliveryEndTime)) {
+      toast.error('Informe o horário de início e fim das entregas');
+      return;
+    }
     if (acceptedPayments.length === 0) { toast.error('Selecione ao menos uma forma de pagamento'); return; }
 
     try {
@@ -68,6 +78,9 @@ export default function AdminSettings() {
         is_open: isOpen,
         default_message: defaultMessage.trim() || null,
         delivery_fee: parseFloat(deliveryFee) || 0,
+        delivery_enabled: deliveryEnabled,
+        delivery_start_time: deliveryStartTime + ':00',
+        delivery_end_time: deliveryEndTime + ':00',
         accepted_payment_methods: acceptedPayments,
       });
       toast.success('Configurações salvas!');
@@ -150,17 +163,51 @@ export default function AdminSettings() {
           </CardContent>
         </Card>
 
-        {/* Taxa de Entrega */}
+        {/* Delivery e Horário de Entrega */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Truck className="h-5 w-5 text-primary" />
               Delivery
             </CardTitle>
-            <CardDescription>Configure a taxa de entrega cobrada dos clientes</CardDescription>
+            <CardDescription>Configure o horário de entrega e a taxa cobrada dos clientes</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+              <div>
+                <Label htmlFor="deliveryEnabled" className="font-medium">Entregas ativas</Label>
+                <p className="text-sm text-muted-foreground">Desative para permitir apenas retirada no local</p>
+              </div>
+              <Switch id="deliveryEnabled" checked={deliveryEnabled} onCheckedChange={setDeliveryEnabled} />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="deliveryStartTime">Início das entregas</Label>
+                <Input
+                  id="deliveryStartTime"
+                  type="time"
+                  value={deliveryStartTime}
+                  onChange={(e) => setDeliveryStartTime(e.target.value)}
+                  disabled={!deliveryEnabled}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="deliveryEndTime">Fim das entregas</Label>
+                <Input
+                  id="deliveryEndTime"
+                  type="time"
+                  value={deliveryEndTime}
+                  onChange={(e) => setDeliveryEndTime(e.target.value)}
+                  disabled={!deliveryEnabled}
+                />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {deliveryEnabled && deliveryStartTime && deliveryEndTime && deliveryStartTime > deliveryEndTime
+                ? 'Horário noturno: as entregas atravessam a meia-noite. Fora desse período, apenas retirada ficará disponível no checkout.'
+                : 'Fora desse horário (ou com entregas desativadas), apenas retirada ficará disponível no checkout.'}
+            </p>
+            <div className="space-y-2 pt-2 border-t border-border">
               <Label htmlFor="deliveryFee">Taxa de Entrega (R$)</Label>
               <Input
                 id="deliveryFee"
